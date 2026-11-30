@@ -48,7 +48,8 @@ app.register(cors, {
       callback(new Error('Não permitido pelo CORS'), false);
     }
   },
-  credentials: true
+  credentials: true,
+  methods: ['GET', 'PUT', 'POST', 'DELETE'],
 });
 
 // Parser de application/x-www-form-urlencoded
