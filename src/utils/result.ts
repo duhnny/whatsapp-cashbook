@@ -16,6 +16,8 @@ export class Err<E> {
   }
 }
 
+export type Result<T, E> = Ok<T> | Err<E>;
+
 export function ok<T>(value: T): Ok<T> {
   return new Ok(value)
 }
