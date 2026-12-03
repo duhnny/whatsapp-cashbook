@@ -698,6 +698,7 @@ export const webhookRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -713,6 +714,7 @@ export const webhookRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
         case 'ValidationError':
         case 'EmailIsMandatory':
           return res.code(400).send(response);

@@ -5,17 +5,18 @@
   The builder keeps ONE composed middleware: BasicRequest -> Result<InnerReq, E>.
 */
 
-import { BasicRequest } from "../schemas/global.js";
-import { ok, type Err, type Ok, type Result } from "../utils/result.js";
+import { preprocess } from "../middleware/global.js";
+import { BasicRequest, InternalServerError, ParsingError } from "../schemas/global.js";
+import { type Err, type Ok, type Result } from "../utils/result.js";
  
 type OkValue<R> = R extends Ok<infer O> ? O : never;
 type ErrValue<R> = R extends Err<infer E> ? E : never;
  
-export class RouteBuilder<InnerReq = BasicRequest, E = never> {
+export class RouteBuilder<InnerReq = BasicRequest, E = InternalServerError | ParsingError > {
   // Default = identity, so `new RouteBuilder()` works.
   constructor(
     readonly middleware: (req: BasicRequest) => Promise<Result<InnerReq, E>> =
-      (async (req: BasicRequest) => ok(req)) as any,
+      preprocess as any,
   ) {}
  
   // Same fix as before: infer the WHOLE return type R and extract Ok/Err with

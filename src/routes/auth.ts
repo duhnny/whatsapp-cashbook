@@ -287,6 +287,8 @@ export const authRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
+          return res.code(400);
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
@@ -306,6 +308,7 @@ export const authRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'NumberIsNotOnWhatsapp':

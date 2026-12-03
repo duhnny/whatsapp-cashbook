@@ -530,6 +530,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -548,6 +549,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -566,6 +568,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -584,6 +587,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'Forbidden':
@@ -606,6 +610,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'Forbidden':
