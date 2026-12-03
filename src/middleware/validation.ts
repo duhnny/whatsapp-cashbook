@@ -1,7 +1,8 @@
 import z from 'zod';
-import { TypedRequest } from '../schemas/global.js';
-import { Err, err } from '../utils/result.js';
+import { BasicRequest } from '../schemas/global.js';
+import { Err, Ok, err, ok } from '../utils/result.js';
 import { ValidationError } from '../schemas/global.js';
+import { extend } from '../utils/maps.js';
 
 type ExtractValidationError<
   Where extends 'params' | 'body' | 'query', 
@@ -10,37 +11,33 @@ type ExtractValidationError<
   ? Err<ValidationError<Where, z.ZodError<z.infer<Schema>>>>
   : never;
 
+type Schemas = { params?: z.ZodType, query?: z.ZodType, body?: z.ZodType };
+
+type ValidatedRequest<In extends BasicRequest, P, Q, B> = Omit<In, 'params' | 'query' | 'body'> & {
+  params: P extends z.ZodType ? z.infer<P> : In['params'];
+  query: Q extends z.ZodType ? z.infer<Q> : In['query'];
+  body: B extends z.ZodType ? z.infer<B> : In['body'];
+};
+
 export interface ValidatedRouteMiddleware {
   <
-    T,
-    R extends TypedRequest<{
-      params: P extends z.ZodType ? z.infer<P> : R['params'],
-      query: Q extends z.ZodType ? z.infer<Q> : R['query'],
-      body: B extends z.ZodType ? z.infer<B> : R['body']
-    }>,
     P extends z.ZodType | undefined = undefined,
     Q extends z.ZodType | undefined = undefined,
     B extends z.ZodType | undefined = undefined,
   >(
     schema: { params?: P, query?: Q; body?: B },
-    next: (req: R) => Promise<T>
-  ): (req: Omit<R, 'params' | 'query' | 'body'> & {
-    params: unknown,
-    query: unknown,
-    body: unknown,
-  }) => Promise<
-    T
+  ): <R extends BasicRequest>(req: R) => Promise<
+    Ok<ValidatedRequest<R, P, Q, B>>
     | ExtractValidationError<'params', P>
     | ExtractValidationError<'query', Q>
     | ExtractValidationError<'body', B>
   >;
 }
 
-export const validatedRoute: ValidatedRouteMiddleware = (
+export const validate: ValidatedRouteMiddleware = (
   schema: { params?: z.ZodType, query?: z.ZodType; body?: z.ZodType },
-  next
 ): any => {
-  return async (req: any) => {
+  return async <R extends BasicRequest>(req: R) => {
     // validate input
     let parsedParams = req.params;
     if (schema.params) {
@@ -76,11 +73,10 @@ export const validatedRoute: ValidatedRouteMiddleware = (
     }
 
     // run next in line
-    return await next({
-      ...req,
+    return ok(extend(req, {
       params: parsedParams,
       query: parsedQuery,
       body: parsedBody,
-    });
+    }));
   }
 }

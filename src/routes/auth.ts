@@ -1,6 +1,6 @@
 import { FastifyPluginAsync } from "fastify";
 import { config, db } from "../config/config.js";
-import { validatedRoute } from "../middleware/validation.js";
+import { validate } from "../middleware/validation.js";
 import {
   RequestWhatsappVerificationRequestBody,
   RequestWhatsappVerificationRequestBodySchema,
@@ -10,9 +10,10 @@ import { InfoLvl, logger } from "../utils/logging.js";
 import { err, ok, syncTryCatch, tryCatch } from "../utils/result.js";
 import { EventProcessingStages, eventsHandlerService } from "../services/events.js";
 import { quickHash } from "../utils/strings.js";
-import { authenticatedRoute } from "../middleware/auth.js";
+import { authenticate } from "../middleware/auth.js";
 import { whatsappService } from "../services/whatsapp.js";
 import { AsyncReturn } from "../utils/types.js";
+import { RouteBuilder } from "./routeBuilder.js";
 
 const isUserWhatsappVerified = async (req: AuthedRequest) => {
   const userData = await tryCatch(db.user.findUnique({
@@ -49,7 +50,10 @@ const isUserWhatsappVerified = async (req: AuthedRequest) => {
   });
 };
 
-const isUserWhatsappVerifiedRoute = authenticatedRoute(isUserWhatsappVerified);
+const isUserWhatsappVerifiedRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .build(isUserWhatsappVerified);
 
 export type IsUserWhatsappVerifiedResponseBody = AsyncReturn<typeof isUserWhatsappVerifiedRoute>;
 
@@ -269,14 +273,11 @@ const requestWhatsappVerification = async (req: TypedAuthedRequest<{ body: Reque
   });
 }
 
-const requestWhatsappVerificationRoute = authenticatedRoute(
-  validatedRoute(
-    {
-      body: RequestWhatsappVerificationRequestBodySchema,
-    },
-    requestWhatsappVerification,
-  ),
-);
+const requestWhatsappVerificationRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({ body: RequestWhatsappVerificationRequestBodySchema }))
+    .build(requestWhatsappVerification);
 
 export type RequestWhatsappVerificationResponseBody = AsyncReturn<typeof requestWhatsappVerificationRoute>;
 
@@ -286,6 +287,8 @@ export const authRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
+          return res.code(400);
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
@@ -305,6 +308,7 @@ export const authRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'NumberIsNotOnWhatsapp':

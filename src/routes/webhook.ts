@@ -1,7 +1,7 @@
 import { EventName, Session, SessionKind, User } from "../../prisma/client/client.js";
 import { config, db } from "../config/config.js";
 import { verifyClerkWebhook } from "../middleware/auth.js";
-import { validatedRoute } from "../middleware/validation.js";
+import { validate } from "../middleware/validation.js";
 import { BasicRequest, InconsistentEventError, InternalServerError, TypedRequest } from "../schemas/global.js";
 import { ClerkWebhook, ClerkWebhookSchema, UnofficialWebhookBody, UnofficialWebhookBodySchema } from "../schemas/webhook.js";
 import { aiService } from "../services/ai.js";
@@ -11,6 +11,7 @@ import { InfoLvl, logger } from "../utils/logging.js";
 import { err, ok, tryCatch } from "../utils/result.js";
 import { quickHash } from "../utils/strings.js";
 import { AsyncReturn } from "../utils/types.js";
+import { RouteBuilder } from "./routeBuilder.js";
 
 import { FastifyPluginAsync } from "fastify";
 
@@ -618,7 +619,10 @@ const processUnofficialWebhook = async (req: TypedRequest<{ body: UnofficialWebh
   });
 };
 
-const processUnofficialWebhookRoute = validatedRoute({ body: UnofficialWebhookBodySchema }, processUnofficialWebhook);
+const processUnofficialWebhookRoute =
+  new RouteBuilder()
+    .use(validate({ body: UnofficialWebhookBodySchema }))
+    .build(processUnofficialWebhook);
 
 export type ProcessUnofficialWebhookResponseBody = AsyncReturn<typeof processUnofficialWebhookRoute>;
 
@@ -682,7 +686,11 @@ const processClerkWebhook = async (req: TypedRequest<{ body: ClerkWebhook }>) =>
   });
 };
 
-const processClerkWebhookRoute = verifyClerkWebhook(validatedRoute({ body: ClerkWebhookSchema }, processClerkWebhook));
+const processClerkWebhookRoute =
+  new RouteBuilder()
+    .use(verifyClerkWebhook)
+    .use(validate({ body: ClerkWebhookSchema }))
+    .build(processClerkWebhook);
 
 export const webhookRoutes: FastifyPluginAsync = async (app, opts) => {
   app.post('/whatsapp/unofficial', async (req, res) => {
@@ -690,6 +698,7 @@ export const webhookRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -705,6 +714,7 @@ export const webhookRoutes: FastifyPluginAsync = async (app, opts) => {
 
     if (response._tag === 'err') {
       switch (response.error._tag) {
+        case 'ParsingError':
         case 'ValidationError':
         case 'EmailIsMandatory':
           return res.code(400).send(response);

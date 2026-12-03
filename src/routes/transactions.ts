@@ -18,9 +18,10 @@ import { err, ok, tryCatch } from "../utils/result.js";
 import { logger, InfoLvl } from "../utils/logging.js";
 import { getEndOfMonth, getEndOfWeek, getStartOfMonth, getStartOfWeek } from "../utils/dates.js";
 import { Prisma } from "../../prisma/client/client.js";
-import { validatedRoute } from "../middleware/validation.js";
-import { authenticatedRoute } from "../middleware/auth.js";
+import { validate } from "../middleware/validation.js";
+import { authenticate } from "../middleware/auth.js";
 import { AsyncReturn } from "../utils/types.js";
+import { RouteBuilder } from "./routeBuilder.js";
 
 import { FastifyPluginAsync } from "fastify";
 
@@ -107,14 +108,11 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
   }));
 };
 
-const listTransactionsRoute = authenticatedRoute(
-  validatedRoute(
-    {
-      query: ListTransactionsRequestQuerySchema,
-    },
-    listTransactions,
-  ),
-);
+const listTransactionsRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({ query: ListTransactionsRequestQuerySchema }))
+    .build(listTransactions);
 
 export type ListTransactionsResponseBody = AsyncReturn<typeof listTransactionsRoute>;
 
@@ -263,14 +261,11 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
   });
 };
 
-const getTransactionsSummaryRoute = authenticatedRoute(
-  validatedRoute(
-    {
-      query: GetTransactionsSummaryRequestQuerySchema,
-    },
-    getTransactionsSummary,
-  ),
-);
+const getTransactionsSummaryRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({ query: GetTransactionsSummaryRequestQuerySchema }))
+    .build(getTransactionsSummary);
 
 export type GetTransactionsSummaryResponseBody = AsyncReturn<typeof getTransactionsSummaryRoute>;
 
@@ -316,14 +311,11 @@ const createTransaction = async (req: TypedAuthedRequest<{ body: CreateTransacti
   });
 };
 
-const createTransactionRoute = authenticatedRoute(
-  validatedRoute(
-    {
-      body: CreateTransactionRequestBodySchema,
-    },
-    createTransaction,
-  ),
-);
+const createTransactionRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({ body: CreateTransactionRequestBodySchema }))
+    .build(createTransaction);
 
 export type CreateTransactionResponseBody = AsyncReturn<typeof createTransactionRoute>;
 
@@ -430,15 +422,14 @@ const updateTransaction = async (req: TypedAuthedRequest<{
   });
 };
 
-const updateTransactionRoute = authenticatedRoute(
-  validatedRoute(
-    {
+const updateTransactionRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({
       params: UpdateTransactionRequestParamsSchema,
       body: UpdateTransactionRequestBodySchema,
-    },
-    updateTransaction,
-  ),
-);
+    }))
+    .build(updateTransaction);
 
 export type UpdateTransactionResponseBody = AsyncReturn<typeof updateTransactionRoute>;
 
@@ -522,14 +513,11 @@ const deleteTransaction = async (req: TypedAuthedRequest<{ params: DeleteTransac
   });
 };
 
-const deleteTransactionRoute = authenticatedRoute(
-  validatedRoute(
-    {
-      params: DeleteTransactionRequestParamsSchema,
-    },
-    deleteTransaction,
-  ),
-);
+const deleteTransactionRoute =
+  new RouteBuilder()
+    .use(authenticate)
+    .use(validate({ params: DeleteTransactionRequestParamsSchema }))
+    .build(deleteTransaction);
 
 export type DeleteTransactionResponseBody = AsyncReturn<typeof deleteTransactionRoute>;
 
@@ -542,6 +530,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -560,6 +549,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -578,6 +568,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'InternalServerError':
@@ -596,6 +587,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'Forbidden':
@@ -618,6 +610,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
         case 'Forbidden':

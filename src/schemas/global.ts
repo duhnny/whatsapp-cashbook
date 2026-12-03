@@ -42,6 +42,16 @@ export class UnauthenticatedError {
   }
 }
 
+export class ParsingError extends Error {
+  readonly _tag = 'ParsingError'
+  message: string
+  
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
+
 export class ForbiddenError {
   readonly _tag = 'Forbidden'
   message?: string
