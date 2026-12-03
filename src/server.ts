@@ -1,5 +1,5 @@
 import { InfoLvl, logger } from './utils/logging.js';
-import Fastify from 'fastify';
+import Fastify, { FastifyError } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import compression from '@fastify/compress';
@@ -15,7 +15,7 @@ import { transactionRoutes } from './routes/transactions.js';
 import { webhookRoutes } from './routes/webhook.js';
 
 import { err, tryCatch } from './utils/result.js';
-import { InternalServerError } from './schemas/global.js';
+import { InternalServerError, ParsingError } from './schemas/global.js';
 import { agentMemory, config, db } from './config/config.js';
 
 // Isto permite serialização de big int
@@ -106,11 +106,29 @@ app.setNotFoundHandler((req, res) => {
   });
 });
 
+// check if error is a fastify error
+function isFastifyError(err: unknown): err is FastifyError {
+  return err instanceof Error && 'code' in err;
+}
+
 // Error handler global
 app.setErrorHandler((error, req, res) => {
+  if (isFastifyError(error)) {
+    switch (error.code) {
+      case 'FST_ERR_CTP_EMPTY_JSON_BODY': {
+        logger.log(InfoLvl.Debug, 'Called route with empty json body', {
+          reqId: req.id,
+          ip: req.ip,
+        });
+
+        return res.status(400).send(err(new ParsingError('application/json body must not be empty')));
+      }
+    }
+  }
+
   logger.log(InfoLvl.Error, 'Erro não tratado', error as Error);
   
-  res.status(500).send(err(new InternalServerError(
+  return res.status(500).send(err(new InternalServerError(
     process.env.NODE_ENV === 'development' ? String(error) : 'Ocorreu um erro inesperado',
   )));
 });
