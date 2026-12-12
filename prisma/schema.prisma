@@ -40,12 +40,15 @@ model User {
   updatedBy             User?          @relation("updatedBy", fields: [updatedById], references: [id])
 
   // opposite relations
-  createdUsers          User[]         @relation("createdBy")
-  updatedUsers          User[]         @relation("updatedBy")
-  sessions              Session[]      @relation("user")
-  transactions          Transaction[]  @relation("user")
-  updatedTransactions   Transaction[]  @relation("updatedBy")
-  events                Event[]        @relation("user")
+  createdUsers             User[]             @relation("createdBy")
+  updatedUsers             User[]             @relation("updatedBy")
+  sessions                 Session[]          @relation("user")
+  transactions             Transaction[]      @relation("user")
+  updatedTransactions      Transaction[]      @relation("updatedBy")
+  events                   Event[]            @relation("user")
+  financialAccounts        FinancialAccount[] @relation("user")
+  createdFinancialAccounts FinancialAccount[] @relation("createdBy")
+  updatedFinancialAccounts FinancialAccount[] @relation("updatedBy")
 }
 
 enum SessionStatus {
@@ -73,6 +76,22 @@ model Session {
   // opposite relations
   outboxTransactions OutboxTransaction[] @relation("session")
   events             Event[]             @relation("session")
+}
+
+model FinancialAccount {
+  id          Int      @id @default(autoincrement())
+  name        String
+
+  userId      Int
+  user        User     @relation("user", fields: [userId], references: [id])
+
+  createdAt   DateTime @default(now())
+  createdById Int
+  createdBy   User     @relation("createdBy", fields: [createdById], references: [id])
+
+  updatedAt   DateTime @updatedAt
+  updatedById Int
+  updatedBy   User     @relation("updatedBy", fields: [updatedById], references: [id])
 }
 
 enum TransactionCategory {
