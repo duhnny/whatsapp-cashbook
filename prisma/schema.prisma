@@ -43,7 +43,7 @@ model User {
   createdUsers             User[]             @relation("createdBy")
   updatedUsers             User[]             @relation("updatedBy")
   sessions                 Session[]          @relation("user")
-  transactions             Transaction[]      @relation("user")
+  createdTransactions      Transaction[]      @relation("createdBy")
   updatedTransactions      Transaction[]      @relation("updatedBy")
   events                   Event[]            @relation("user")
   financialAccounts        FinancialAccount[] @relation("user")
@@ -109,14 +109,13 @@ enum TransactionCategory {
 model Transaction {
   id          Int      @id @default(autoincrement())
 
-  userId      Int
-  user        User     @relation("user", fields: [userId], references: [id])
-
   amount      Decimal  @db.Decimal(10, 2)
   category    TransactionCategory
   description String
 
   createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdById Int
+  createdBy   User     @relation("createdBy", fields: [createdById], references: [id])
 
   updatedAt   DateTime
   updatedById Int
