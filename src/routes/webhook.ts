@@ -264,12 +264,13 @@ const processUnofficialWebhook = async (req: TypedRequest<{ body: UnofficialWebh
                 const createTransactionsResult = await tx.transaction.createMany({
                   data: toBeConfirmedTransactions.value.map(transaction => {
                     return {
-                      userId: user.id,
+                      financialAccountId: transaction.financialAccountId,
                       amount: transaction.amount,
                       category: transaction.category,
                       description: transaction.description,
                       createdAt: transaction.createdAt,
                       updatedAt: transaction.createdAt,
+                      createdById: user.id,
                       updatedById: user.id,
                     };
                   }),
