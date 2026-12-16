@@ -17,7 +17,7 @@ import { config, db } from "../config/config.js";
 import { err, ok, tryCatch } from "../utils/result.js";
 import { logger, InfoLvl } from "../utils/logging.js";
 import { getEndOfMonth, getEndOfWeek, getStartOfMonth, getStartOfWeek } from "../utils/dates.js";
-import { Prisma } from "../../prisma/client/client.js";
+import { FinancialAccount, Prisma } from "../../prisma/client/client.js";
 import { validate } from "../middleware/validation.js";
 import { authenticate } from "../middleware/auth.js";
 import { AsyncReturn } from "../utils/types.js";
@@ -70,6 +70,48 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
     }
   }
 
+  // If the request queries for specific financial accounts, we need
+  // to check whether the user has access to those accounts.
+  //
+  // Otherwise, we need to get all financial accounts the user has
+  // access to.
+  let financialAccountIds: FinancialAccount['id'][] = [];
+
+  const accountsUserHasAccessTo = await tryCatch(db.financialAccount.findMany({
+    where: {
+      userId: req.user.id,
+    },
+  }));
+
+  if (accountsUserHasAccessTo._tag === 'err') {
+    logger.log(InfoLvl.Error, 'Unable to get financial accounts for user', {
+      reqId: req.id,
+      userId: req.user.id,
+      error: accountsUserHasAccessTo.error,
+    });
+
+    return err(new InternalServerError('Unable list transactions. Try again in a few seconds'));
+  }
+
+  if (req.query.financialAccounts) {
+    for (const accountId of req.query.financialAccounts) {
+      if (!accountsUserHasAccessTo.value.some(account => account.id === accountId)) {
+        logger.log(InfoLvl.Debug, 'User requested for transactions in a financial account they do not have access to', {
+          reqId: req.id,
+          userId: req.user.id,
+          requestedFinancialAccounts: req.query.financialAccounts,
+          forbiddenFinancialAccount: accountId,
+        });
+
+        return err(new ForbiddenError(`User does not have access to financial account of id <${accountId}>`));
+      }
+    }
+
+    financialAccountIds = req.query.financialAccounts;
+  } else {
+    financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
+  }
+
   const transactions = await tryCatch(db.transaction.findMany({
     select: {
       id: true,
@@ -80,7 +122,7 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
     },
     where: {
       AND: [
-        { userId: req.user.id },
+        { financialAccountId: { in: financialAccountIds } },
         start ? { createdAt: { gte: start } } : {},
         end   ? { createdAt: { lte: end } }   : {},
         req.query.categories ? { category: { in: req.query.categories } } : {},
@@ -530,6 +572,8 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'Forbidden':
+          return res.code(403).send(response);
         case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);

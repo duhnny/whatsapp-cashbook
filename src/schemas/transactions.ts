@@ -4,6 +4,7 @@ import z from 'zod';
 import { StringIdSchema } from './global.js';
 
 export const ListTransactionsRequestQuerySchema = z.object({
+  financialAccounts: z.array(StringIdSchema).optional(),
   categories: z.array(z.enum(TransactionCategory)).optional(),
   dates: z.discriminatedUnion('kind', [
     z.object({
