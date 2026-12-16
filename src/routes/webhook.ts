@@ -667,7 +667,31 @@ const processClerkWebhook = async (req: TypedRequest<{ body: ClerkWebhook }>) =>
       },
     });
 
-    return { user, event };
+    // create default financial account for the user
+    const financialAccount = await tx.financialAccount.create({
+      data: {
+        name: 'Default account',
+        description: 'This is a default financial account, created automatically',
+        userId: user.id,
+        createdById: user.id,
+        updatedById: user.id,
+      },
+    });
+
+    // set default financial account
+    const updatedUser = await tx.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        defaultFinancialAccountId: financialAccount.id,
+      },
+    });
+
+    return {
+      user: updatedUser,
+      event,
+    };
   }));
 
   if (transactionResult._tag === 'err') {
