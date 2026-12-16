@@ -128,7 +128,7 @@ const processUnofficialWebhook = async (req: TypedRequest<{ body: UnofficialWebh
     switch (session.value!.status) {
       case 'created':
         (async (reqId: BasicRequest['id'], user: User, session: Session, text: string) => {
-          const aiResponse = await aiService.createOutboxTransaction(user.id, session.id, text);
+          const aiResponse = await aiService.createOutboxTransaction(user, session.id, text);
 
           if (aiResponse._tag === 'err') {
             logger.log(InfoLvl.Error, 'Unable to invoke agent to create transaction', {
