@@ -208,12 +208,56 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
     }
   }
 
+  // If the request queries for specific financial accounts, we need
+  // to check whether the user has access to those accounts.
+  //
+  // Otherwise, we need to get all financial accounts the user has
+  // access to.
+  let financialAccountIds: FinancialAccount['id'][] = [];
+
+  const accountsUserHasAccessTo = await tryCatch(db.financialAccount.findMany({
+    where: {
+      userId: req.user.id,
+    },
+  }));
+
+  if (accountsUserHasAccessTo._tag === 'err') {
+    logger.log(InfoLvl.Error, 'Unable to get financial accounts for user', {
+      reqId: req.id,
+      userId: req.user.id,
+      error: accountsUserHasAccessTo.error,
+    });
+
+    return err(new InternalServerError('Unable list transactions. Try again in a few seconds'));
+  }
+
+  if (req.query.financialAccounts) {
+    for (const accountId of req.query.financialAccounts) {
+      if (!accountsUserHasAccessTo.value.some(account => account.id === accountId)) {
+        logger.log(InfoLvl.Debug, 'User requested for transactions in a financial account they do not have access to', {
+          reqId: req.id,
+          userId: req.user.id,
+          requestedFinancialAccounts: req.query.financialAccounts,
+          forbiddenFinancialAccount: accountId,
+        });
+
+        return err(new ForbiddenError(`User does not have access to financial account of id <${accountId}>`));
+      }
+    }
+
+    financialAccountIds = req.query.financialAccounts;
+  } else {
+    financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
+  }
+
   const balance = await tryCatch(db.transaction.aggregate({
     _sum: {
       amount: true,
     },
     where: {
-      userId: req.user.id,
+      financialAccountId: {
+        in: financialAccountIds,
+      },
     },
   }));
 
@@ -234,7 +278,7 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
     },
     where: {
       AND: [
-        { userId: req.user.id },
+        { financialAccountId: { in: financialAccountIds } },
         { createdAt: { gte: start } },
         { createdAt: { lte: end } },
       ],
@@ -253,6 +297,8 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
     return err(new InternalServerError('Unable to compute summary. Try again in a few seconds'));
   }
 
+  const financialAccountsSqlFilter = Prisma.sql`"financialAccountId" IN (${Prisma.join(financialAccountIds)})`;
+
   const categorySqlFilter =
     req.query.categories && req.query.categories.length > 0
       ? Prisma.sql`AND category::text IN (${Prisma.join(req.query.categories)})`
@@ -268,7 +314,7 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
         SUM(amount) AS net
       FROM "Transaction"
       WHERE
-        "userId" = ${req.user.id}
+        ${financialAccountsSqlFilter}
         ${categorySqlFilter}
       GROUP BY "month", category
       HAVING SUM(amount) < 0
