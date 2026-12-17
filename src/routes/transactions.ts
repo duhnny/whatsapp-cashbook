@@ -357,7 +357,60 @@ const getTransactionsSummaryRoute =
 
 export type GetTransactionsSummaryResponseBody = AsyncReturn<typeof getTransactionsSummaryRoute>;
 
+export class FinancialAccountNotFoundError extends Error {
+  readonly _tag = 'FinancialAccountNotFound'
+  message: string
+
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
+
 const createTransaction = async (req: TypedAuthedRequest<{ body: CreateTransactionRequestBody }>) => {
+  // first, we get the financial account and check whether the
+  // user has access to it.
+  const financialAccount = await tryCatch(db.financialAccount.findUnique({
+    where: {
+      id: req.body.financialAccountId,
+    },
+  }));
+
+  if (financialAccount._tag === 'err') {
+    logger.log(InfoLvl.Error, 'Unable to get financial account', {
+      reqId: req.id,
+      userId: req.user.id,
+      financialAccountId: req.body.financialAccountId,
+      error: financialAccount.error,
+    });
+
+    return err(new InternalServerError('Unable to create transaction. Please try again in a few seconds'));
+  }
+
+  if (!financialAccount.value) {
+    logger.log(InfoLvl.Debug, 'User tried to create transaction for non existent financial account', {
+      reqId: req.id,
+      userId: req.user.id,
+      financialAccountId: req.body.financialAccountId,
+    });
+
+    return err(new FinancialAccountNotFoundError('Referenced financial account was not found. Consider reloading the page'));
+  }
+
+  // TODO: add support for admin roles and, in the future, for sharing financial accounts
+  if (financialAccount.value.userId !== req.user.id) {
+    logger.log(InfoLvl.Debug, 'User tried to create a transaction for a financial account they do not have access to', {
+      reqId: req.id,
+      userId: req.user.id,
+      financialAccountId: req.body.financialAccountId,
+      financialAccountOwnerId: financialAccount.value.userId,
+    });
+
+    return err(new ForbiddenError('User does not have access to this financial account'));
+  }
+
+  // if we get here, the financial account exists and the user has access
+  // to it. Thus we can proceed
   const transaction = await tryCatch(db.transaction.create({
     select: {
       id: true,
@@ -367,11 +420,12 @@ const createTransaction = async (req: TypedAuthedRequest<{ body: CreateTransacti
       createdAt: true,
     },
     data: {
+      financialAccountId: req.body.financialAccountId,
       amount: req.body.amount,
       description: req.body.description,
       category: req.body.category,
-      userId: req.user.id,
       createdAt: req.body.timestamp,
+      createdById: req.user.id,
       updatedAt: new Date(),
       updatedById: req.user.id,
     },
@@ -639,6 +693,8 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'Forbidden':
+          return res.code(403).send(response);
         case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
@@ -658,9 +714,13 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Unauthenticated':
         case 'MalformedJWT':
           return res.code(401).send(response);
+        case 'Forbidden':
+          return res.code(403).send(response);
         case 'ParsingError':
         case 'ValidationError':
           return res.code(400).send(response);
+        case 'FinancialAccountNotFound':
+          return res.code(404).send(response);
         case 'InternalServerError':
           return res.code(500).send(response);
       }

@@ -1,7 +1,7 @@
 import { TransactionCategory } from '../../prisma/client/enums.js';
 
 import z from 'zod';
-import { StringIdSchema } from './global.js';
+import { IdSchema, StringIdSchema } from './global.js';
 
 export const ListTransactionsRequestQuerySchema = z.object({
   financialAccounts: z.array(StringIdSchema).optional(),
@@ -26,10 +26,11 @@ export const GetTransactionsSummaryRequestQuerySchema = ListTransactionsRequestQ
 export type GetTransactionsSummaryRequestQuery = z.infer<typeof GetTransactionsSummaryRequestQuerySchema>;
 
 export const CreateTransactionRequestBodySchema = z.object({
-  description: z.string(),
-  amount:      z.number(),
-  category:    z.enum(TransactionCategory),
-  timestamp:   z.iso.datetime({ offset: true }).optional(),
+  financialAccountId: IdSchema,
+  description:        z.string(),
+  amount:             z.number(),
+  category:           z.enum(TransactionCategory),
+  timestamp:          z.iso.datetime({ offset: true }).optional(),
 });
 
 export type CreateTransactionRequestBody = z.infer<typeof CreateTransactionRequestBodySchema>;
