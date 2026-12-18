@@ -42,10 +42,11 @@ export const UpdateTransactionRequestParamsSchema = z.object({
 export type UpdateTransactionRequestParams = z.infer<typeof UpdateTransactionRequestParamsSchema>;
 
 export const UpdateTransactionRequestBodySchema = z.object({
-  description: z.string().optional(),
-  amount:      z.number().optional(),
-  category:    z.enum(TransactionCategory).optional(),
-  timestamp:   z.iso.datetime({ offset: true }).optional(),
+  financialAccountId: IdSchema.optional(),
+  description:        z.string().optional(),
+  amount:             z.number().optional(),
+  category:           z.enum(TransactionCategory).optional(),
+  timestamp:          z.iso.datetime({ offset: true }).optional(),
 });
 
 export type UpdateTransactionRequestBody = z.infer<typeof UpdateTransactionRequestBodySchema>;

@@ -475,6 +475,65 @@ const updateTransaction = async (req: TypedAuthedRequest<{
   params: UpdateTransactionRequestParams,
   body: UpdateTransactionRequestBody,
 }>) => {
+  if (req.body.financialAccountId !== undefined) {
+    // if the update is moving between financial accounts, we grab
+    // the financial account in question to see if the user has access
+    // to it
+    logger.log(InfoLvl.Trace, 'Checking whether user has permissions to move transaction to financial account', {
+      reqId: req.id,
+      userId: req.user.id,
+      transactionId: req.params.id,
+      financialAccountId: req.body.financialAccountId,
+    });
+
+    const financialAccount = await tryCatch(db.financialAccount.findUnique({
+      where: {
+        id: req.body.financialAccountId,
+      },
+    }));
+
+    if (financialAccount._tag === 'err') {
+      logger.log(InfoLvl.Error, 'Unable to get financial account', {
+        reqId: req.id,
+        userId: req.user.id,
+        financialAccountId: req.body.financialAccountId,
+        error: financialAccount.error,
+      });
+
+      return err(new InternalServerError('Unable to update transaction. Please try again in a few seconds'));
+    }
+
+    if (!financialAccount.value) {
+      logger.log(InfoLvl.Debug, 'User tried to move transaction to non existent financial account', {
+        reqId: req.id,
+        userId: req.user.id,
+        financialAccountId: req.body.financialAccountId,
+      });
+
+      return err(new FinancialAccountNotFoundError('Referenced financial account was not found. Consider reloading the page'));
+    }
+
+    // TODO: add support for admin roles and, in the future, for sharing financial accounts
+    if (financialAccount.value.userId !== req.user.id) {
+      logger.log(InfoLvl.Debug, 'User tried to move a transaction for a financial account they do not have access to', {
+        reqId: req.id,
+        userId: req.user.id,
+        financialAccountId: req.body.financialAccountId,
+        financialAccountOwnerId: financialAccount.value.userId,
+      });
+
+      return err(new ForbiddenError('User does not have access to this financial account'));
+    }
+
+    logger.log(InfoLvl.Trace, 'Financial account does exist and user has access to it', {
+      reqId: req.id,
+      userId: req.user.id,
+      financialAccountId: req.body.financialAccountId,
+    });
+  }
+
+  // if we get here, the financial account exists and the user has access
+  // to it. Thus we can proceed
   const transaction = await tryCatch(db.transaction.findUnique({
     select: {
       id: true,
@@ -525,6 +584,7 @@ const updateTransaction = async (req: TypedAuthedRequest<{
   const newTransaction = await tryCatch(db.transaction.update({
     select: {
       id: true,
+      financialAccountId: true,
       description: true,
       amount: true,
       category: true,
@@ -534,6 +594,7 @@ const updateTransaction = async (req: TypedAuthedRequest<{
       id: req.params.id,
     },
     data: {
+      financialAccountId: req.body.financialAccountId,
       amount: req.body.amount,
       description: req.body.description,
       category: req.body.category,
@@ -743,6 +804,7 @@ export const transactionRoutes: FastifyPluginAsync = async (app, opts) => {
         case 'Forbidden':
           return res.code(403).send(response);
         case 'TransactionNotFound':
+        case 'FinancialAccountNotFound':
           return res.code(404).send(response);
         case 'InternalServerError':
           return res.code(500).send(response);
