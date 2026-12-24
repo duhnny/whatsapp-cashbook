@@ -8,7 +8,6 @@ import { InfoLvl, logger } from "../utils/logging.js";
 import { err, ok, tryCatch } from "../utils/result.js";
 import { AsyncReturn } from "../utils/types.js";
 import { RouteBuilder } from "./routeBuilder.js";
-import { FinancialAccountNotFoundError } from "./transactions.js";
 import { DeleteTransactionRequestParamsSchema } from "../schemas/transactions.js";
 
 const listFinancialAccounts = async (req: AuthedRequest) => {
@@ -70,6 +69,16 @@ const createFinancialAccountRoute =
     .build(createFinancialAccount);
 
 export type CreateFinancialAccountResponseBody = AsyncReturn<typeof createFinancialAccountRoute>;
+
+export class FinancialAccountNotFoundError extends Error {
+  readonly _tag = 'FinancialAccountNotFound'
+  message: string
+
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
 
 const updateFinancialAccount = async (req: TypedAuthedRequest<{
   params: UpdateFinancialAccountRequestParams,

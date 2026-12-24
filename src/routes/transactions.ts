@@ -22,6 +22,7 @@ import { validate } from "../middleware/validation.js";
 import { authenticate } from "../middleware/auth.js";
 import { AsyncReturn } from "../utils/types.js";
 import { RouteBuilder } from "./routeBuilder.js";
+import { FinancialAccountNotFoundError } from "./financialAccounts.js";
 
 import { FastifyPluginAsync } from "fastify";
 
@@ -356,16 +357,6 @@ const getTransactionsSummaryRoute =
     .build(getTransactionsSummary);
 
 export type GetTransactionsSummaryResponseBody = AsyncReturn<typeof getTransactionsSummaryRoute>;
-
-export class FinancialAccountNotFoundError extends Error {
-  readonly _tag = 'FinancialAccountNotFound'
-  message: string
-
-  constructor(message: string) {
-    super();
-    this.message = message;
-  }
-}
 
 const createTransaction = async (req: TypedAuthedRequest<{ body: CreateTransactionRequestBody }>) => {
   // first, we get the financial account and check whether the
