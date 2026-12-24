@@ -5,6 +5,17 @@ import type {
 } from '../../../src/exports/auth.js';
 
 import type {
+  CreateFinancialAccountRequestBody,
+  CreateFinancialAccountResponseBody,
+  DeleteFinancialAccountRequestParams,
+  DeleteFinancialAccountResponseBody,
+  ListFinancialAccountsResponseBody,
+  UpdateFinancialAccountRequestBody,
+  UpdateFinancialAccountRequestParams,
+  UpdateFinancialAccountResponseBody,
+} from '../../../src/exports/financialAccounts.js';
+
+import type {
   CheckHealthResponseBody,
 } from '../../../src/exports/health.js';
 
@@ -35,6 +46,30 @@ export type ApiRoutes = {
     POST: {
       body: RequestWhatsappVerificationRequestBody,
       response: RequestWhatsappVerificationResponseBody,
+    },
+  },
+
+  '/financialAccounts': {
+    GET: {
+      response: ListFinancialAccountsResponseBody,
+    },
+
+    POST: {
+      body: CreateFinancialAccountRequestBody,
+      response: CreateFinancialAccountResponseBody,
+    },
+  },
+
+  '/financialAccounts/:id': {
+    PUT: {
+      params: UpdateFinancialAccountRequestParams,
+      body: UpdateFinancialAccountRequestBody,
+      response: UpdateFinancialAccountResponseBody,
+    },
+
+    DELETE: {
+      params: DeleteFinancialAccountRequestParams,
+      response: DeleteFinancialAccountResponseBody,
     },
   },
 
