@@ -116,6 +116,7 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
   const transactions = await tryCatch(db.transaction.findMany({
     select: {
       id: true,
+      financialAccountId: true,
       description: true,
       amount: true,
       category: true,
