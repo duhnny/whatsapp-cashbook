@@ -34,6 +34,7 @@ import type {
 } from '../../../src/exports/transactions.js';
 
 export type * from '../../../src/exports/auth.js';
+export type * from '../../../src/exports/financialAccounts.js';
 export type * from '../../../src/exports/health.js';
 export type * from '../../../src/exports/transactions.js';
 
