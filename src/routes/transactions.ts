@@ -108,7 +108,7 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
       }
     }
 
-    financialAccountIds = req.query.financialAccounts;
+    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
   } else {
     financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
   }
@@ -247,7 +247,7 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
       }
     }
 
-    financialAccountIds = req.query.financialAccounts;
+    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
   } else {
     financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
   }
