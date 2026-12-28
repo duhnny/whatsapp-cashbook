@@ -95,7 +95,9 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
   }
 
   if (req.query.financialAccounts) {
-    for (const accountId of req.query.financialAccounts) {
+    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
+
+    for (const accountId of financialAccountIds) {
       if (!accountsUserHasAccessTo.value.some(account => account.id === accountId)) {
         logger.log(InfoLvl.Debug, 'User requested for transactions in a financial account they do not have access to', {
           reqId: req.id,
@@ -107,8 +109,6 @@ const listTransactions = async (req: TypedAuthedRequest<{ query: ListTransaction
         return err(new ForbiddenError(`User does not have access to financial account of id <${accountId}>`));
       }
     }
-
-    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
   } else {
     financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
   }
@@ -234,7 +234,9 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
   }
 
   if (req.query.financialAccounts) {
-    for (const accountId of req.query.financialAccounts) {
+    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
+
+    for (const accountId of financialAccountIds) {
       if (!accountsUserHasAccessTo.value.some(account => account.id === accountId)) {
         logger.log(InfoLvl.Debug, 'User requested for transactions in a financial account they do not have access to', {
           reqId: req.id,
@@ -246,8 +248,6 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
         return err(new ForbiddenError(`User does not have access to financial account of id <${accountId}>`));
       }
     }
-
-    financialAccountIds = req.query.financialAccounts === 'none' ? [] : req.query.financialAccounts;
   } else {
     financialAccountIds = accountsUserHasAccessTo.value.map(account => account.id);
   }
