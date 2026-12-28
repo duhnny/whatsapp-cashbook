@@ -299,7 +299,12 @@ const getTransactionsSummary = async (req: TypedAuthedRequest<{ query: GetTransa
     return err(new InternalServerError('Unable to compute summary. Try again in a few seconds'));
   }
 
-  const financialAccountsSqlFilter = Prisma.sql`"financialAccountId" IN (${Prisma.join(financialAccountIds)})`;
+  // Prisma.join will fail on an empty array, so we do
+  // 'FALSE' for a filter that will never match
+  const financialAccountsSqlFilter =
+    financialAccountIds.length
+      ? Prisma.sql`"financialAccountId" IN (${Prisma.join(financialAccountIds)})`
+      : 'FALSE';
 
   const categorySqlFilter =
     req.query.categories && req.query.categories.length > 0
