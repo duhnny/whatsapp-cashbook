@@ -18,34 +18,40 @@ enum Role {
 }
 
 model User {
-  id                    Int            @id @default(autoincrement())
-  credentialsProvider   CredentialsProvider
-  credentialsProviderId String?        @unique
-  email                 String         @unique
-  name                  String
-  phone                 BigInt?        @unique
+  id                        Int               @id @default(autoincrement())
+  credentialsProvider       CredentialsProvider
+  credentialsProviderId     String?           @unique
+  email                     String            @unique
+  name                      String
+  phone                     BigInt?           @unique
 
-  roles                 Role[]
-  active                Boolean        @default(true)
+  roles                     Role[]
+  active                    Boolean           @default(true)
 
-  whatsappAnonId        BigInt?
-  whatsappVerified      Boolean        @default(false)
+  whatsappAnonId            BigInt?
+  whatsappVerified          Boolean           @default(false)
 
-  createdAt             DateTime       @default(now())
-  createdById           Int?
-  createdBy             User?          @relation("createdBy", fields: [createdById], references: [id])
+  createdAt                 DateTime          @default(now())
+  createdById               Int?
+  createdBy                 User?             @relation("createdBy", fields: [createdById], references: [id])
 
-  updatedAt             DateTime       @updatedAt
-  updatedById           Int?
-  updatedBy             User?          @relation("updatedBy", fields: [updatedById], references: [id])
+  updatedAt                 DateTime          @updatedAt
+  updatedById               Int?
+  updatedBy                 User?             @relation("updatedBy", fields: [updatedById], references: [id])
+
+  defaultFinancialAccountId Int?
+  defaultFinancialAccount   FinancialAccount? @relation("defaultFinancialAccount", fields: [defaultFinancialAccountId], references: [id])
 
   // opposite relations
-  createdUsers          User[]         @relation("createdBy")
-  updatedUsers          User[]         @relation("updatedBy")
-  sessions              Session[]      @relation("user")
-  transactions          Transaction[]  @relation("user")
-  updatedTransactions   Transaction[]  @relation("updatedBy")
-  events                Event[]        @relation("user")
+  createdUsers             User[]             @relation("createdBy")
+  updatedUsers             User[]             @relation("updatedBy")
+  sessions                 Session[]          @relation("user")
+  createdTransactions      Transaction[]      @relation("createdBy")
+  updatedTransactions      Transaction[]      @relation("updatedBy")
+  events                   Event[]            @relation("user")
+  financialAccounts        FinancialAccount[] @relation("user")
+  createdFinancialAccounts FinancialAccount[] @relation("createdBy")
+  updatedFinancialAccounts FinancialAccount[] @relation("updatedBy")
 }
 
 enum SessionStatus {
@@ -75,6 +81,28 @@ model Session {
   events             Event[]             @relation("session")
 }
 
+model FinancialAccount {
+  id          Int      @id @default(autoincrement())
+  name        String
+  description String?
+
+  userId      Int
+  user        User     @relation("user", fields: [userId], references: [id])
+
+  createdAt   DateTime @default(now())
+  createdById Int
+  createdBy   User     @relation("createdBy", fields: [createdById], references: [id])
+
+  updatedAt   DateTime @updatedAt
+  updatedById Int
+  updatedBy   User     @relation("updatedBy", fields: [updatedById], references: [id])
+
+  // opposite relations
+  usersWithDefault   User[]              @relation("defaultFinancialAccount")
+  transactions       Transaction[]       @relation("financialAccount")
+  outboxTransactions OutboxTransaction[] @relation("financialAccount")
+}
+
 enum TransactionCategory {
   payment
   transportation
@@ -88,33 +116,37 @@ enum TransactionCategory {
 }
 
 model Transaction {
-  id          Int      @id @default(autoincrement())
+  id                 Int              @id @default(autoincrement())
 
-  userId      Int
-  user        User     @relation("user", fields: [userId], references: [id])
+  amount             Decimal          @db.Decimal(10, 2)
+  category           TransactionCategory
+  description        String
 
-  amount      Decimal  @db.Decimal(10, 2)
-  category    TransactionCategory
-  description String
+  financialAccountId Int
+  financialAccount   FinancialAccount @relation("financialAccount", fields: [financialAccountId], references: [id])
 
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+  createdById        Int
+  createdBy          User             @relation("createdBy", fields: [createdById], references: [id])
 
-  updatedAt   DateTime
-  updatedById Int
-  updatedBy   User     @relation("updatedBy", fields: [updatedById], references: [id])
+  updatedAt          DateTime        
+  updatedById        Int
+  updatedBy          User             @relation("updatedBy", fields: [updatedById], references: [id])
 }
 
 model OutboxTransaction {
-  id          Int      @id @default(autoincrement())
+  id                 Int              @id @default(autoincrement())
+  amount             Decimal          @db.Decimal(10, 2)
+  category           TransactionCategory
+  description        String
 
-  sessionId   Int
-  session     Session  @relation("session", fields: [sessionId], references: [id])
+  sessionId          Int
+  session            Session          @relation("session", fields: [sessionId], references: [id])
 
-  amount      Decimal  @db.Decimal(10, 2)
-  category    TransactionCategory
-  description String
+  financialAccountId Int
+  financialAccount   FinancialAccount @relation("financialAccount", fields: [financialAccountId], references: [id])
 
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
 }
 
 enum EventName {

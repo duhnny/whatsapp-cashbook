@@ -128,7 +128,7 @@ const processUnofficialWebhook = async (req: TypedRequest<{ body: UnofficialWebh
     switch (session.value!.status) {
       case 'created':
         (async (reqId: BasicRequest['id'], user: User, session: Session, text: string) => {
-          const aiResponse = await aiService.createOutboxTransaction(user.id, session.id, text);
+          const aiResponse = await aiService.createOutboxTransaction(user, session.id, text);
 
           if (aiResponse._tag === 'err') {
             logger.log(InfoLvl.Error, 'Unable to invoke agent to create transaction', {
@@ -264,12 +264,13 @@ const processUnofficialWebhook = async (req: TypedRequest<{ body: UnofficialWebh
                 const createTransactionsResult = await tx.transaction.createMany({
                   data: toBeConfirmedTransactions.value.map(transaction => {
                     return {
-                      userId: user.id,
+                      financialAccountId: transaction.financialAccountId,
                       amount: transaction.amount,
                       category: transaction.category,
                       description: transaction.description,
                       createdAt: transaction.createdAt,
                       updatedAt: transaction.createdAt,
+                      createdById: user.id,
                       updatedById: user.id,
                     };
                   }),
@@ -667,7 +668,31 @@ const processClerkWebhook = async (req: TypedRequest<{ body: ClerkWebhook }>) =>
       },
     });
 
-    return { user, event };
+    // create default financial account for the user
+    const financialAccount = await tx.financialAccount.create({
+      data: {
+        name: 'Default account',
+        description: 'This is a default financial account, created automatically',
+        userId: user.id,
+        createdById: user.id,
+        updatedById: user.id,
+      },
+    });
+
+    // set default financial account
+    const updatedUser = await tx.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        defaultFinancialAccountId: financialAccount.id,
+      },
+    });
+
+    return {
+      user: updatedUser,
+      event,
+    };
   }));
 
   if (transactionResult._tag === 'err') {

@@ -6,7 +6,7 @@ import { createAgent } from 'langchain';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { TransactionCategory } from '../../prisma/client/enums.js';
 import { InfoLvl, logger } from '../utils/logging.js';
-
+import { User } from '../../prisma/client/client.js';
 
 class UnableToInvokeModelError extends Error {
   readonly _tag = 'UnableToInvokeModel'
@@ -17,6 +17,18 @@ class UnableToInvokeModelError extends Error {
     this.message = message;
   }
 }
+
+class UnableToListFincancialAccountsError extends Error {
+  readonly _tag = 'UnableToListFinancialAccounts'
+  message: string
+
+  constructor(message: string) {
+    super();
+    this.message = message;
+  }
+}
+
+type CreateOutboxTransactionUser = Pick<User, 'id' | 'defaultFinancialAccountId'>;
 
 class AIService {
   private getCurrentTimePromptLine() {
@@ -45,20 +57,52 @@ class AIService {
     return `A data e hora atual do servidor (já em GMT-3) é: ${isoGmt3}.`;
   }
 
-  public async createOutboxTransaction(userId: number, sessionId: number, prompt: string) {
+  public async createOutboxTransaction(user: CreateOutboxTransactionUser, sessionId: number, prompt: string) {
+    const financialAccounts = await tryCatch(db.financialAccount.findMany({
+      where: {
+        userId: user.id,
+      },
+    }));
+
+    if (financialAccounts._tag === 'err') {
+      logger.log(InfoLvl.Error, 'Unable to list financial accounts for user', {
+        userId: user.id,
+        error: financialAccounts.error,
+      });
+
+      return err(new UnableToListFincancialAccountsError('Error while trying to list user\'s financial accounts'));
+    }
+
+    const financialAccountsPrompt =
+      '###Contas Financeiras do Usuário\n'
+      + financialAccounts.value.length
+        ? financialAccounts.value.map((account) => {
+          return `- id: ${account.id}`
+            +`, nome: "${account.name}`
+            + account.description ? `, descrição: ${account.description}` : ''
+            + user.defaultFinancialAccountId ? `, padrão: ${account.id === user.defaultFinancialAccountId}` : '';
+        }).join('\n')
+        : '(nenhuma conta financeira cadastrada para este usuário)';
+
     const createOutboxTransactionTool = new DynamicStructuredTool({
       name: 'register_transaction',
       description: 'registers a transaction that the user made',
       schema: z.object({
+        financialAccountId: z.int()
+          .refine(val => financialAccounts.value.map(account => account.id).includes(val), {
+            error: 'financial account id is not one of the user\'s financial accounts',
+          })
+          .describe('The id of the financial account (conta) to which the transaction belongs'),
         value: z.number().describe('The value of the transaction. If the money left the account, use a negative number, and if the money is entering the account, use a positive number'),
         category: z.enum(TransactionCategory).describe('The category of the transaction'),
         description: z.string().describe('A very short description or title of the transaction'),
         timestamp: z.iso.datetime({ offset: true, }).describe('The time in which the transaction took place, using GMT-3. If not specified, leave undefined.'),
       }),
-      func: async ({ value, category, description, timestamp }) => {
+      func: async ({ financialAccountId, value, category, description, timestamp }) => {
         const outboxTransaction = await tryCatch(db.outboxTransaction.create({
           data: {
             sessionId,
+            financialAccountId,
             amount: value,
             category,
             description,
@@ -80,14 +124,19 @@ class AIService {
     // build system prompt
     const systemPrompt = `Você é um assistente de IA especializado e focado exclusivamente no registro de transações financeiras. Sua única tarefa é ler a mensagem do usuário, identificar e categorizar o gasto, e executar a ferramenta 'register_transaction'.
 
+Caso o usuário não dê informações suficientes para escolher uma conta financeira, e haja uma conta financeira padrão, escolha a conta financeira padrão para chamar register_transaction.
+
 ### Contexto Temporal do Sistema (CRÍTICO)
 - ${this.getCurrentTimePromptLine()}.
 - Use este ponto de referência para calcular datas relativas como "hoje", "ontem", "anteontem" ou "semana passada".
+
+${financialAccountsPrompt}
 
 ### Assinatura da Tool (TypeScript)
 A ferramenta que você deve invocar possui a seguinte estrutura:
 \`\`\`typescript
 function register_transaction(params: {
+  financialAccountId: number;
   description: string;
   amount: number;
   category: string;
@@ -103,6 +152,7 @@ function register_transaction(params: {
 3. Dados Incompletos: Se faltarem dados essenciais (valor ou descrição), peça apenas o que falta de forma curta.
 
 ### Parâmetros da Ferramenta
+- 'financialAccountId' (number): O id da conta financeira (conta) à qual a transação pertence, tirado da lista de contas financeiras acima.
 - 'description' (string): O item, serviço ou local (ex: "Uber", "Supermercado Extra").
 - 'amount' (number): O valor da transação como um número negativo (ex: -45.90), se a transação for uma compra, ou positivo, se a transação for um recebimento.
 - 'category' (string): A categoria do gasto, obrigatoriamente uma das seguintes: ${Object.keys(TransactionCategory).join(', ')}.
@@ -112,11 +162,11 @@ function register_transaction(params: {
 
 Exemplo 1 (Gasto no momento atual):
 Usuário: "Acabei de gastar R$ 35,00 no McDonald's"
-Agente: [Chama a tool: register_transaction(description="McDonald's", amount=-35.00, category="${TransactionCategory.food_and_beverage}", timestamp="2026-10-30T09:58:00-03:00")]
+Agente: [Chama a tool: register_transaction(description="McDonald's", amount=-35.00, category="${TransactionCategory.food_and_beverage}", financialAccountId=1, timestamp="2026-10-30T09:58:00-03:00")]
 
 Exemplo 2 (Gasto ontem):
 Usuário: "Paguei 120 reais na farmácia Droasil ontem"
-Agente: [Chama a tool: register_transaction(description="Farmácia Droasil", amount=-120.00, category="${TransactionCategory.groceries}", timestamp="2026-10-29T09:58:00-03:00")]
+Agente: [Chama a tool: register_transaction(description="Farmácia Droasil", amount=-120.00, category="${TransactionCategory.groceries}", financialAccountId=1, timestamp="2026-10-29T09:58:00-03:00")]
 
 Analise a próxima mensagem do usuário e execute a ação apropriada.
     `;
@@ -137,14 +187,14 @@ Analise a próxima mensagem do usuário e execute a ação apropriada.
       },
       {
         configurable: {
-          thread_id: `transaction_${userId}_${sessionId}`,
+          thread_id: `transaction_${user.id}_${sessionId}`,
         },
       },
     ));
 
     if (response._tag === 'err') {
       logger.log(InfoLvl.Error, 'Unable to invoke agent to register transactions', {
-        userId,
+        userId: user.id,
         sessionId,
         error: response.error,
       });
@@ -153,7 +203,7 @@ Analise a próxima mensagem do usuário e execute a ação apropriada.
 
     if (response.value.messages.length === 0) {
       logger.log(InfoLvl.Warning, 'Invoking agent did not return any messages', {
-        userId,
+        userId: user.id,
         sessionId,
       });
       return ok({

@@ -5,6 +5,17 @@ import type {
 } from '../../../src/exports/auth.js';
 
 import type {
+  CreateFinancialAccountRequestBody,
+  CreateFinancialAccountResponseBody,
+  DeleteFinancialAccountRequestParams,
+  DeleteFinancialAccountResponseBody,
+  ListFinancialAccountsResponseBody,
+  UpdateFinancialAccountRequestBody,
+  UpdateFinancialAccountRequestParams,
+  UpdateFinancialAccountResponseBody,
+} from '../../../src/exports/financialAccounts.js';
+
+import type {
   CheckHealthResponseBody,
 } from '../../../src/exports/health.js';
 
@@ -22,9 +33,21 @@ import type {
   UpdateTransactionResponseBody,
 } from '../../../src/exports/transactions.js';
 
+import type {
+  GetMeResponseBody,
+  GetUserRequestParams,
+  GetUserResponseBody,
+  UpdateMeResponseBody,
+  UpdateUserRequestBody,
+  UpdateUserRequestParams,
+  UpdateUserResponseBody,
+} from '../../../src/exports/users.js';
+
 export type * from '../../../src/exports/auth.js';
+export type * from '../../../src/exports/financialAccounts.js';
 export type * from '../../../src/exports/health.js';
 export type * from '../../../src/exports/transactions.js';
+export type * from '../../../src/exports/users.js';
 
 export type ApiRoutes = {
   '/auth/whatsapp-verification': {
@@ -35,6 +58,30 @@ export type ApiRoutes = {
     POST: {
       body: RequestWhatsappVerificationRequestBody,
       response: RequestWhatsappVerificationResponseBody,
+    },
+  },
+
+  '/financialAccounts': {
+    GET: {
+      response: ListFinancialAccountsResponseBody,
+    },
+
+    POST: {
+      body: CreateFinancialAccountRequestBody,
+      response: CreateFinancialAccountResponseBody,
+    },
+  },
+
+  '/financialAccounts/:id': {
+    PUT: {
+      params: UpdateFinancialAccountRequestParams,
+      body: UpdateFinancialAccountRequestBody,
+      response: UpdateFinancialAccountResponseBody,
+    },
+
+    DELETE: {
+      params: DeleteFinancialAccountRequestParams,
+      response: DeleteFinancialAccountResponseBody,
     },
   },
 
@@ -73,6 +120,30 @@ export type ApiRoutes = {
     DELETE: {
       params: DeleteTransactionRequestParams,
       response: DeleteTransactionResponseBody,
+    },
+  },
+
+  '/users/me': {
+    GET: {
+      response: GetMeResponseBody,
+    },
+
+    PUT: {
+      body: UpdateUserRequestBody,
+      response: UpdateMeResponseBody,
+    },
+  },
+
+  '/users/:userId': {
+    GET: {
+      params: GetUserRequestParams,
+      response: GetUserResponseBody,
+    },
+
+    PUT: {
+      params: UpdateUserRequestParams,
+      body: UpdateUserRequestBody,
+      response: UpdateUserResponseBody,
     },
   },
 }
