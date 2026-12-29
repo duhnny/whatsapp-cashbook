@@ -13,6 +13,7 @@ import { authRoutes } from './routes/auth.js';
 import { financialAccountRoutes } from './routes/financialAccounts.js';
 import { healthRoutes } from './routes/health.js';
 import { transactionRoutes } from './routes/transactions.js';
+import { userRoutes } from './routes/users.js';
 import { webhookRoutes } from './routes/webhook.js';
 
 import { err, tryCatch } from './utils/result.js';
@@ -98,6 +99,7 @@ app.register(authRoutes,             { prefix: '/auth' });
 app.register(financialAccountRoutes, { prefix: '/financialAccounts' });
 app.register(healthRoutes,           { prefix: '/health' });
 app.register(transactionRoutes,      { prefix: '/transactions' });
+app.register(userRoutes,             { prefix: '/users' });
 app.register(webhookRoutes,          { prefix: '/webhook' });
 
 // Rota 404 - Not Found
