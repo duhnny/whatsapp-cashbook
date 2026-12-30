@@ -43,9 +43,11 @@ const adminUserSelect = {
   updatedById: true,
 } as const;
 
-type PublicUser = Prisma.UserGetPayload<{ select: typeof publicUserSelect }>
-type AdminUser = Prisma.UserGetPayload<{ select: typeof adminUserSelect }>
-type UserResponse = PublicUser & Partial<Omit<AdminUser, keyof PublicUser>>
+type AdminOnlyKey = Exclude<keyof typeof adminUserSelect, keyof typeof publicUserSelect>;
+
+// type-level only: returns the same object at runtime
+const asPublic = <T extends object>(user: T) =>
+  user as T & { [K in AdminOnlyKey]?: never };
 
 // route definitions
 const getUser = async (req: TypedAuthedRequest<{ params: GetUserRequestParams }>) => {
@@ -62,11 +64,19 @@ const getUser = async (req: TypedAuthedRequest<{ params: GetUserRequestParams }>
     return err(new ForbiddenError(`User does not have access to user of id <${req.params.userId}>`));
   }
 
-  const user = await tryCatch(
-    userIsAdminOrAbove
-      ? db.user.findUnique({ select: adminUserSelect, where: { id: req.params.userId } })
-      : db.user.findUnique({ select: publicUserSelect, where: { id: req.params.userId } })
-  );
+  // below is some *type magic* to make typescript calculate the sum type between
+  // publicUser and adminUser correctly, that is, without collapsing it to
+  // publicUser
+  const user = await tryCatch((async () => {
+    const where = { id: req.params.userId };
+
+    if (userIsAdminOrAbove) {
+      return await db.user.findUnique({ select: adminUserSelect, where });
+    }
+
+    const publicUser = await db.user.findUnique({ select: publicUserSelect, where });
+    return publicUser && asPublic(publicUser);
+  })());
 
   if (user._tag === 'err') {
     logger.log(InfoLvl.Error, 'Unable to get user', {
@@ -102,7 +112,7 @@ const getUser = async (req: TypedAuthedRequest<{ params: GetUserRequestParams }>
     return err(new UserNotFoundError(`User with id <${req.params.userId}> not found`));
   }
 
-  return ok<UserResponse>(user.value);
+  return ok(user.value);
 };
 
 const getUserRoute =
@@ -189,10 +199,8 @@ const updateUser = async (req: TypedAuthedRequest<{
       }
     }
 
-    let result: UserResponse;
-
     if (userIsAdminOrAbove) {
-      result = await tx.user.update({
+      return await tx.user.update({
         where: {
           id: req.params.userId,
         },
@@ -203,7 +211,7 @@ const updateUser = async (req: TypedAuthedRequest<{
         select: adminUserSelect,
       });
     } else {
-      result = await tx.user.update({
+      const publicUser = await tx.user.update({
         where: {
           id: req.params.userId,
         },
@@ -213,9 +221,9 @@ const updateUser = async (req: TypedAuthedRequest<{
         },
         select: publicUserSelect,
       });
-    }
 
-    return result;
+      return asPublic(publicUser);
+    }
   });
 
   if (transactionResult._tag === 'err') {
