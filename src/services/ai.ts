@@ -6,7 +6,7 @@ import { createAgent } from 'langchain';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { TransactionCategory } from '../../prisma/client/enums.js';
 import { InfoLvl, logger } from '../utils/logging.js';
-import { User } from '../../prisma/client/client.js';
+import { FinancialAccount, User } from '../../prisma/client/client.js';
 
 class UnableToInvokeModelError extends Error {
   readonly _tag = 'UnableToInvokeModel'
@@ -75,14 +75,14 @@ class AIService {
 
     const financialAccountsPrompt =
       '###Contas Financeiras do Usuário\n'
-      + financialAccounts.value.length
+      + (financialAccounts.value.length
         ? financialAccounts.value.map((account) => {
           return `- id: ${account.id}`
-            +`, nome: "${account.name}`
-            + account.description ? `, descrição: ${account.description}` : ''
-            + user.defaultFinancialAccountId ? `, padrão: ${account.id === user.defaultFinancialAccountId}` : '';
+            + `, nome: "${account.name}`
+            + (account.description ? `, descrição: ${account.description}` : '')
+            + (user.defaultFinancialAccountId ? `, padrão: ${account.id === user.defaultFinancialAccountId}` : '');
         }).join('\n')
-        : '(nenhuma conta financeira cadastrada para este usuário)';
+        : '(nenhuma conta financeira cadastrada para este usuário)');
 
     const createOutboxTransactionTool = new DynamicStructuredTool({
       name: 'register_transaction',
